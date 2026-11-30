@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # codex-seat.sh new
-# codex-seat.sh run <run-dir> <codex-model> <effort> <readonly> <dir>
+# codex-seat.sh run <run-dir> <codex-model> <effort> <readonly> <dir> [<commit>]
 # codex-seat.sh wait <run-dir>
 set -u
 
@@ -20,7 +20,15 @@ new)
   ;;
 
 run)
-  run=$2 model=$3 effort=$4 readonly=$5 dir=$6
+  run=$2 model=$3 effort=$4 readonly=$5 dir=$6 commit=${7:-}
+  # The sandbox cannot write a worktree's git dir, which lives in the main .git, so the seat
+  # cannot check out its commit. Do it here, and only in a linked worktree, never a main checkout.
+  if [ -n "$commit" ]; then
+    if [ "$(git -C "$dir" rev-parse --git-dir)" = "$(git -C "$dir" rev-parse --git-common-dir)" ]; then
+      echo "commit: $dir is not a linked worktree, so it was not checked out" > "$run/log.txt"; echo 3 > "$run/exit"; exit 3
+    fi
+    git -C "$dir" checkout --quiet --detach "$commit" -- > "$run/log.txt" 2>&1 || { echo 3 > "$run/exit"; exit 3; }
+  fi
   printf '%s\n' "$model" > "$run/model"
   # The status line shows the tokens of the seats its own Claude session started.
   seats=~/.cache/theos/codex-seats/${CLAUDE_CODE_SESSION_ID:-none}
@@ -74,7 +82,7 @@ wait)
   ;;
 
 *)
-  echo "usage: codex-seat.sh new | run <run-dir> <codex-model> <effort> <readonly> <dir> | wait <run-dir>" >&2
+  echo "usage: codex-seat.sh new | run <run-dir> <codex-model> <effort> <readonly> <dir> [<commit>] | wait <run-dir>" >&2
   exit 2
   ;;
 esac
