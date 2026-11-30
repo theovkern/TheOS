@@ -14,6 +14,12 @@ You may edit files in the working directory and install its dependencies. The sa
 EOF2
 }
 
+git_note() {
+  cat <<'EOF2'
+The sandbox cannot write .git, so run no git command that writes, such as checkout, switch, or reset. If the brief asks you to check out a commit, do not run that command. Compare `git rev-parse HEAD` with `git rev-parse <commit>` instead. If they match, the relay already checked it out, so go on. If not, stop and report only this: "Resend this seat with the header line `commit: <sha>`. The relay checks out that commit before Codex starts."
+EOF2
+}
+
 case $1 in
 new)
   winpath "$(mktemp -d)"
@@ -60,7 +66,7 @@ run)
     fi
   fi
 
-  { [ "$readonly" = true ] || { writer_note; echo; }; cat "$run/brief.txt"; } | codex "${args[@]}" - > "$run/log.txt" 2>&1
+  { git_note; echo; [ "$readonly" = true ] || { writer_note; echo; }; cat "$run/brief.txt"; } | codex "${args[@]}" - > "$run/log.txt" 2>&1
   echo $? > "$run/exit"
   ;;
 
