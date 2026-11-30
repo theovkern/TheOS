@@ -43,6 +43,16 @@ run)
   printf '%s\n' "$run" > "$entry"
   trap 'rm -f "$entry"' EXIT
 
+  # Codex lets the sandbox read the whole profile. Logins are rewritten on refresh, which drops
+  # a file's deny entry, so deny the sandbox account again before every seat.
+  if command -v icacls >/dev/null; then
+    for f in ~/.codex/auth.json ~/.claude/.credentials.json; do
+      [ -f "$f" ] || continue
+      w=$(cygpath -w "$f")
+      MSYS_NO_PATHCONV=1 icacls "$w" | grep -q 'CodexSandboxUsers:(DENY)' ||
+        MSYS_NO_PATHCONV=1 icacls "$w" /deny 'CodexSandboxUsers:(R)' /Q >/dev/null
+    done
+  fi
   # The unelevated Windows sandbox blocks child processes, so npm install fails with EPERM -4048.
   # The elevated one runs as a separate account whose default policy refuses npm.ps1.
   args=(exec -m "$model" -c 'windows.sandbox="elevated"'
