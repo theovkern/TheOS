@@ -18,9 +18,9 @@ You write the description. `glab` comes first: when the branch has an open MR, y
      1. The repository: `.gitlab/merge_request_templates/*.md` on the target branch. Use `Default.md`, else the only file there.
      2. The project settings, as the default description. Run this in the repository:
         ```sh
-        glab api projects/:id | PYTHONUTF8=1 python -c "import sys,json; print(json.load(sys.stdin).get('merge_requests_template') or '')"
+        glab api projects/:id | PYTHONUTF8=1 python -c "import sys,json; sys.stdout.buffer.write((json.load(sys.stdin).get('merge_requests_template') or '').replace('\\r\\n', '\\n').encode())"
         ```
-        `glab api` has no `--jq` flag, so parse the JSON yourself. `glab` writes UTF-8. `PYTHONUTF8=1` makes Python read and print UTF-8 too. Without it, Python on Windows uses the system code page and fails on symbols such as `✓` or `—`. Empty output means no template. pyrtmf keeps its checklist here.
+        `glab api` has no `--jq` flag, so parse the JSON yourself. `glab` writes UTF-8. `PYTHONUTF8=1` makes Python read and print UTF-8 too. Without it, Python on Windows uses the system code page and fails on symbols such as `✓` or `—`. `sys.stdout.buffer.write` with the `\r\n` replaced keeps the template's line endings at `\n`: GitLab stores the template with CRLF, and a plain `print` on Windows turns each `\r\n` into `\r\r\n`, which renders as a blank line between every checklist item. Empty output means no template. pyrtmf keeps its checklist here.
 
      When neither has one, there is no project template.
 3. When you are unsure whether a result or the risk is worth a reviewer's time, ask the user with the candidate lines before writing. Leave out what they call irrelevant.
